@@ -72,7 +72,19 @@
                 "options": {
                     "showLocalSubtitle": "Show Local Subtitle",
                     "showHiddenSubtitles": "Show Hidden Subtitles",
-                    "persistCaptionStyle": "Remember Caption Style"
+                    "persistCaptionStyle": "Remember Caption Style",
+                    "autoTranslate": {
+                        "title": "Subtitle Auto-Translate",
+                        "subtitle": "Configure quick and automatic subtitle translation",
+                        "options": {
+                            "showQuickAction": "Show Translate Subtitle Quick Action",
+                            "autoEnable": "Automatically Enable Translated Subtitles",
+                            "preferredLanguage": {
+                                "title": "Preferred Auto-translate Language",
+                                "subtitle": "Choose the target language for quick and automatic subtitle translation"
+                            }
+                        }
+                    }
                 }
             },
             "videoPlayer": {
@@ -306,7 +318,10 @@
             "clear": "Clear Queue"
         },
         "subtitles": {
-            "otherLanguages": "Other Languages"
+            "otherLanguages": "Other Languages",
+            "translateTo": "Translate subtitles to {{language}}",
+            "noSubtitles": "No subtitles available for this video.",
+            "translationUnavailable": "Subtitle translation to {{language}} is unavailable."
         }
     },
     "videoMenu": {

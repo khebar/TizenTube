@@ -3,6 +3,7 @@
 import { extractAssignedFunctions } from "../utils/ASTParser.js";
 import { configRead } from "../config.js";
 import { ButtonRenderer } from "./ytUI.js";
+import { canAutoTranslate, getPreferredTranslationLanguage } from "../features/autoTranslateSubtitles.js";
 import { t } from 'i18next';
 
 function applyPatches() {
@@ -141,6 +142,35 @@ function applyPatches() {
                 const shoppingFiltered = superThanksFiltered.filter(item => item.type !== 'TRANSPORT_CONTROLS_BUTTON_TYPE_YOUCHAT_BUTTON');
                 return shoppingFiltered;
             }
+        }
+
+        if (engagementActionButton) {
+            const origEngagementActionButton = inst[engagementActionButton];
+            inst[engagementActionButton] = function () {
+                const res = origEngagementActionButton.apply(this, arguments);
+                const filtered = res.filter(item => item.type !== 'TRANSPORT_CONTROLS_BUTTON_TYPE_QUICK_TRANSLATE');
+                if (!configRead('enableQuickTranslateAction')) {
+                    return filtered;
+                }
+                const preferredLanguage = getPreferredTranslationLanguage();
+                const hasSubtitles = canAutoTranslate();
+                filtered.push({
+                    type: 'TRANSPORT_CONTROLS_BUTTON_TYPE_QUICK_TRANSLATE',
+                    button: {
+                        buttonRenderer: ButtonRenderer(
+                            !hasSubtitles,
+                            t('player.subtitles.translateTo', { language: preferredLanguage.name }),
+                            'TRANSLATE',
+                            {
+                                customAction: {
+                                    action: 'TT_QUICK_TRANSLATE_SUBTITLES',
+                                }
+                            }
+                        )
+                    }
+                });
+                return filtered;
+            };
         }
 
         if (configRead('enablePreviousNextButtons')) {

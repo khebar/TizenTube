@@ -3,67 +3,10 @@
 
 import { t } from 'i18next';
 import { configRead } from "../config.js";
-import languages from "../translations/language-names.js";
+import { getComprehensiveLanguageList, getCountryLanguage } from "../utils/subtitleLanguages.js";
+import { recordTranslationLanguages } from "./autoTranslateSubtitles.js";
 
-const LANGUAGE_CODES = [
-    "af", "sq", "am", "ar", "hy", "as", "az", "eu", "be", "bn", "bs", "bg",
-    "my", "ca", "zh-CN", "zh-TW", "zh-HK", "hr", "cs", "da", "nl", "en", "et",
-    "fil", "fi", "fr", "gl", "ka", "de", "el", "gu", "he", "hi", "hu", "is",
-    "id", "ga", "it", "ja", "kn", "kk", "km", "ko", "ky", "lo", "lv", "lt",
-    "mk", "ms", "ml", "mt", "mr", "mn", "ne", "no", "or", "fa", "pl", "pt",
-    "pa", "ro", "ru", "sr", "si", "sk", "sl", "es", "sw", "sv", "ta", "te",
-    "th", "tr", "uk", "ur", "uz", "vi", "cy", "yi", "yo", "zu"
-];
-
-// Return an object mapping language code -> localized language name.
-export function getComprehensiveLanguageList() {
-    try {
-        const map = {};
-        LANGUAGE_CODES.forEach((code) => {
-            if (code.includes("-")) {
-                const [lang, region] = code.split("-");
-                const languageName = languages.language.standard.long[lang] || code;
-                const regionName = languages.region.long[region] || region;
-                map[code] = `${languageName} (${regionName})`;
-            } else {
-                const name = languages.language.standard.long[code] || code;
-                map[code] = name;
-            }
-        });
-        return map;
-    } catch (e) {
-        const fallback = {};
-        LANGUAGE_CODES.forEach((c) => (fallback[c] = c));
-        return fallback;
-    }
-}
-
-// Infer the most likely language for a given ISO 3166-1 alpha-2 country code using Intl.Locale.
-// Returns { code, name } or null if unknown.
-export function getCountryLanguage(countryCode) {
-    if (!countryCode) return null;
-    try {
-        const region = String(countryCode).toUpperCase();
-
-        const zhRegionMap = { CN: "zh-CN", TW: "zh-TW", HK: "zh-HK", SG: "zh-CN" };
-        if (zhRegionMap[region]) {
-            const code = zhRegionMap[region];
-            const name = languages.language.standard.long[code] || code;
-            return { code, name };
-        }
-
-        const base = new Intl.Locale("und", { region });
-        const maximized = base.maximize ? base.maximize() : base;
-        const lang = maximized.language || "en";
-
-        const name = languages.language.standard.long[lang] || lang;
-
-        return { code: lang, name };
-    } catch (e) {
-        console.warn("TizenTube Subtitle Localization: Could not infer language for country", countryCode, e);
-        return null;
-    }
-}
+export { getComprehensiveLanguageList, getCountryLanguage };
 
 let isPatched = false;
 
@@ -228,19 +171,37 @@ function patchSubtitleMenu() {
             cmd?.openPopupAction?.uniqueId ===
             "CLIENT_OVERLAY_TYPE_CAPTIONS_AUTO_TRANSLATE"
         ) {
+            const items =
+                cmd?.openPopupAction?.popup?.overlaySectionRenderer?.overlay
+                    ?.overlayTwoPanelRenderer?.actionPanel?.overlayPanelRenderer
+                    ?.content?.overlayPanelItemListRenderer?.items;
+
+            if (Array.isArray(items)) {
+                const nativeLanguages = [];
+                items.forEach((item) => {
+                    const commands =
+                        item?.compactLinkRenderer?.serviceEndpoint
+                            ?.commandExecutorCommand?.commands;
+                    const translationLang =
+                        commands?.[0]?.selectSubtitlesTrackCommand
+                            ?.translationLanguage;
+                    if (translationLang?.languageCode) {
+                        nativeLanguages.push(translationLang);
+                    }
+                });
+                if (nativeLanguages.length > 0) {
+                    recordTranslationLanguages(nativeLanguages);
+                }
+            }
+
             // Check current settings dynamically each time menu opens
             const showUserLanguage = configRead("enableShowUserLanguage");
             const showOtherLanguages = configRead("enableShowOtherLanguages");
 
             // If neither feature is enabled, don't modify the menu
-            if (!showUserLanguage && !showOtherLanguages) {
+            if (!showUserLanguage && !showOtherLanguages || !Array.isArray(items)) {
                 return originalResolveCommand.apply(this, arguments);
             }
-
-            const items =
-                cmd.openPopupAction.popup.overlaySectionRenderer.overlay
-                    .overlayTwoPanelRenderer.actionPanel.overlayPanelRenderer
-                    .content.overlayPanelItemListRenderer.items;
 
             // Get existing languages
             const existingLanguages = getExistingLanguages(items);

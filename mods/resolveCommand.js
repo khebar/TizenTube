@@ -8,6 +8,7 @@ import { t } from 'i18next';
 import { requestNextAndNavigateChannel, getFeedbackPanelTokens, sendFeedbackToken } from './utils/innerTubeCalls.js';
 import qrcode from 'qrcode-npm';
 import showGuideSettings from './ui/sidebarModification.js';
+import { activateAutoTranslate, notifyExternalSubtitleCommand } from './features/autoTranslateSubtitles.js';
 
 export default function resolveCommand(cmd, _) {
     // resolveCommand function is pretty OP, it can do from opening modals, changing client settings and way more.
@@ -189,6 +190,10 @@ export function patchResolveCommand() {
                     }
                 }
 
+                if (cmd?.selectSubtitlesTrackCommand) {
+                    notifyExternalSubtitleCommand(cmd);
+                }
+
                 return ogResolve.call(this, cmd, _);
             }
         }
@@ -218,6 +223,17 @@ function customAction(action, parameters) {
         case 'TT_SPEED_SETTINGS_SHOW':
             speedSettings();
             break;
+        case 'TT_QUICK_TRANSLATE_SUBTITLES': {
+            const result = activateAutoTranslate({ closePopup: true, isManual: true });
+            if (!result.ok) {
+                if (result.reason === 'no_subtitles') {
+                    showToast('TizenTube', t('player.subtitles.noSubtitles'));
+                } else if (result.reason === 'translation_unavailable') {
+                    showToast('TizenTube', t('player.subtitles.translationUnavailable', { language: result.language.name }));
+                }
+            }
+            break;
+        }
         case 'UPDATE_REMIND_LATER':
             configWrite('dontCheckUpdateUntil', parameters);
             break;

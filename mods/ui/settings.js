@@ -3,6 +3,7 @@ import { showModal, buttonItem, overlayPanelItemListRenderer, scrollPaneRenderer
 import qrcode from 'qrcode-npm';
 import { t } from 'i18next';
 import resolveCommand from '../resolveCommand.js';
+import { getAvailableTranslationLanguageOptions, getPreferredTranslationLanguage } from '../features/autoTranslateSubtitles.js';
 
 const qrcodes = {};
 
@@ -324,7 +325,55 @@ export default function modernUI(update, parameters) {
                 {
                     name: t('settings.options.subtitles.options.persistCaptionStyle'),
                     value: 'enableCaptionStylePersistence'
-                }
+                },
+                (() => {
+                    const preferredLang = getPreferredTranslationLanguage();
+                    const languageOptions = getAvailableTranslationLanguageOptions();
+                    const selectedLangIndex = Math.max(
+                        0,
+                        languageOptions.findIndex((lang) => lang.code === preferredLang.code)
+                    );
+                    return {
+                        name: t('settings.options.subtitles.options.autoTranslate.title'),
+                        icon: 'TRANSLATE',
+                        value: null,
+                        menuId: 'tt-subtitle-auto-translate',
+                        menuHeader: {
+                            title: t('settings.options.subtitles.options.autoTranslate.title'),
+                            subtitle: t('settings.options.subtitles.options.autoTranslate.subtitle')
+                        },
+                        options: [
+                            {
+                                name: t('settings.options.subtitles.options.autoTranslate.options.showQuickAction'),
+                                icon: 'TRANSLATE',
+                                value: 'enableQuickTranslateAction'
+                            },
+                            {
+                                name: t('settings.options.subtitles.options.autoTranslate.options.autoEnable'),
+                                icon: 'CLOSED_CAPTION',
+                                value: 'enableAutoTranslateSubtitles'
+                            },
+                            {
+                                name: t('settings.options.subtitles.options.autoTranslate.options.preferredLanguage.title'),
+                                subtitle: preferredLang.name,
+                                icon: 'LANGUAGE',
+                                value: null,
+                                selectedIndex: selectedLangIndex,
+                                menuId: 'tt-preferred-auto-translate-language',
+                                menuHeader: {
+                                    title: t('settings.options.subtitles.options.autoTranslate.options.preferredLanguage.title'),
+                                    subtitle: t('settings.options.subtitles.options.autoTranslate.options.preferredLanguage.subtitle')
+                                },
+                                options: languageOptions.map((lang) => ({
+                                    name: lang.label,
+                                    key: 'preferredAutoTranslateLanguage',
+                                    value: lang.code,
+                                    isDefault: lang.code === preferredLang.code
+                                }))
+                            }
+                        ]
+                    };
+                })()
             ]
         },
         {
@@ -941,12 +990,13 @@ export function optionShow(parameters, update) {
             }
             const isRadioChoice = option.key !== null && option.key !== undefined;
             const currentVal = option.value === null ? undefined : configRead(isRadioChoice ? option.key : option.value);
+            const isRadioSelected = isRadioChoice && (currentVal === option.value || (currentVal === null && option.isDefault));
             buttons.push(
                 buttonItem(
                     { title: option.name, subtitle: option.subtitle },
                     {
                         icon: option.icon ? option.icon : 'CHEVRON_DOWN',
-                        secondaryIcon: isRadioChoice ? currentVal === option.value ? 'RADIO_BUTTON_CHECKED' : 'RADIO_BUTTON_UNCHECKED' : option.value === null ? 'CHEVRON_RIGHT' : currentVal ? 'CHECK_BOX' : 'CHECK_BOX_OUTLINE_BLANK'
+                        secondaryIcon: isRadioChoice ? isRadioSelected ? 'RADIO_BUTTON_CHECKED' : 'RADIO_BUTTON_UNCHECKED' : option.value === null ? 'CHEVRON_RIGHT' : currentVal ? 'CHECK_BOX' : 'CHECK_BOX_OUTLINE_BLANK'
                     },
                     option.value === null ? [
                         {
@@ -954,7 +1004,7 @@ export function optionShow(parameters, update) {
                                 action: 'OPTIONS_SHOW',
                                 parameters: {
                                     options: option.options,
-                                    selectedIndex: 0,
+                                    selectedIndex: option.selectedIndex || 0,
                                     update: option.options?.title ? 'customUI' : false,
                                     menuId: option.menuId,
                                     arrayToEdit: option.arrayToEdit,
