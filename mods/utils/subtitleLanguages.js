@@ -2,15 +2,27 @@
 
 import languages from '../translations/language-names.js';
 
+// Covers YouTube's standard & "Other languages" Auto-translate targets (including legacy aliases)
+// so all supported languages remain selectable even before a video with captions is loaded.
 export const FALLBACK_LANGUAGE_CODES = [
-    'af', 'sq', 'am', 'ar', 'hy', 'as', 'az', 'eu', 'be', 'bn', 'bs', 'bg',
-    'my', 'ca', 'zh-CN', 'zh-TW', 'zh-HK', 'hr', 'cs', 'da', 'nl', 'en', 'et',
-    'fil', 'fi', 'fr', 'gl', 'ka', 'de', 'el', 'gu', 'he', 'hi', 'hu', 'is',
-    'id', 'ga', 'it', 'ja', 'kn', 'kk', 'km', 'ko', 'ky', 'lo', 'lv', 'lt',
-    'mk', 'ms', 'ml', 'mt', 'mr', 'mn', 'ne', 'no', 'or', 'fa', 'pl', 'pt',
-    'pa', 'ro', 'ru', 'sr', 'si', 'sk', 'sl', 'es', 'sw', 'sv', 'ta', 'te',
-    'th', 'tr', 'uk', 'ur', 'uz', 'vi', 'cy', 'yi', 'yo', 'zu'
+    'af', 'ak', 'sq', 'am', 'ar', 'hy', 'as', 'ay', 'az', 'bm', 'eu', 'be',
+    'bn', 'bho', 'bs', 'bg', 'my', 'ca', 'ceb', 'ny', 'zh-Hans', 'zh-Hant',
+    'zh-CN', 'zh-TW', 'zh-HK', 'co', 'hr', 'cs', 'da', 'dv', 'doi', 'nl',
+    'en', 'eo', 'et', 'ee', 'fil', 'fi', 'fr', 'fy', 'gl', 'lg', 'ka', 'de',
+    'el', 'gn', 'gu', 'ht', 'ha', 'haw', 'he', 'iw', 'hi', 'hmn', 'hu', 'is',
+    'ig', 'ilo', 'id', 'ga', 'it', 'ja', 'jv', 'kl', 'kn', 'kk', 'km', 'rw',
+    'ko', 'kri', 'ku', 'ckb', 'ky', 'lo', 'la', 'lv', 'ln', 'lt', 'lb', 'mk',
+    'mai', 'mg', 'ms', 'ml', 'mt', 'mni-Mtei', 'mi', 'mr', 'lus', 'mn', 'ne',
+    'nso', 'no', 'or', 'om', 'ps', 'fa', 'pl', 'pt', 'pa', 'qu', 'ro', 'ru',
+    'sm', 'sa', 'gd', 'sr', 'st', 'sn', 'sd', 'si', 'sk', 'sl', 'so', 'es',
+    'su', 'sw', 'sv', 'tl', 'tg', 'ta', 'tt', 'te', 'th', 'ti', 'ts', 'tr',
+    'tk', 'uk', 'ur', 'ug', 'uz', 'vi', 'cy', 'xh', 'yi', 'yo', 'zu'
 ];
+
+const EXTRA_LANGUAGE_NAMES = {
+    iw: 'Hebrew',
+    'mni-Mtei': 'Meiteilon (Manipuri)',
+};
 
 /**
  * Extracts plain text from YouTube InnerTube text objects (simpleText, content, runs, or string).
@@ -34,6 +46,9 @@ export function resolveLanguageName(code, fallbackName) {
         return fallbackName.trim();
     }
     if (!code) return '';
+    if (EXTRA_LANGUAGE_NAMES[code]) {
+        return EXTRA_LANGUAGE_NAMES[code];
+    }
     try {
         const longNames = languages.language.standard.long;
         if (longNames[code]) return longNames[code];

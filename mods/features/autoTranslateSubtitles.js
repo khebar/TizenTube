@@ -157,11 +157,9 @@ export function recordTranslationLanguages(rawLanguages) {
  * falling back to the bundled list only before YouTube metadata has been observed.
  */
 export function getAvailableTranslationLanguagesMap() {
+    const fallback = getComprehensiveLanguageList();
     const cached = getCachedLanguagesMap();
-    if (Object.keys(cached).length > 0) {
-        return { ...cached };
-    }
-    return getComprehensiveLanguageList();
+    return { ...fallback, ...cached };
 }
 
 /**
@@ -339,14 +337,20 @@ function pickSourceTrack(usableTracks, defaultCaptionTrackIndex, allTracks) {
     return usableTracks[0];
 }
 
-function isTargetLanguageSupportedForVideo(targetCode, meta) {
-    if (!Array.isArray(meta.translationLanguages) || meta.translationLanguages.length === 0) {
-        return true;
+function getUsableSourceTrackIndices(meta, preferredTrack) {
+    if (!Array.isArray(meta.captionTracks)) return [];
+    const indices = [];
+    if (preferredTrack) {
+        const preferredIdx = meta.captionTracks.indexOf(preferredTrack);
+        if (preferredIdx >= 0) indices.push(preferredIdx);
     }
-    const targetLower = targetCode.toLowerCase();
-    return meta.translationLanguages.some(
-        (lang) => lang && typeof lang.languageCode === 'string' && lang.languageCode.toLowerCase() === targetLower
-    );
+    for (let i = 0; i < meta.captionTracks.length; i++) {
+        const track = meta.captionTracks[i];
+        if (!track || typeof track !== 'object' || !track.languageCode) continue;
+        if (track.isTranslatable === false) continue;
+        if (!indices.includes(i)) indices.push(i);
+    }
+    return indices;
 }
 
 function ensureCaptionsEnabled(sourceTrack) {
@@ -386,12 +390,9 @@ export function activateAutoTranslate({ closePopup = false, isManual = false } =
         return { ok: false, reason: 'no_subtitles', language };
     }
 
-    if (!isTargetLanguageSupportedForVideo(language.code, meta)) {
-        console.info(`${LOG_PREFIX} Translation language ${language.code} is unavailable for this video.`);
-        return { ok: false, reason: 'translation_unavailable', language };
-    }
-
     // Resolve authoritative name from the video's list if present.
+    // Do NOT block languages omitted from meta.translationLanguages: YouTube's timedtext
+    // backend supports languages injected by moreSubtitles.js (e.g. from Other Languages).
     let targetName = language.name;
     if (Array.isArray(meta.translationLanguages)) {
         const exact = meta.translationLanguages.find(
@@ -403,17 +404,23 @@ export function activateAutoTranslate({ closePopup = false, isManual = false } =
     }
 
     const sourceTrack = pickSourceTrack(usableTracks, meta.defaultCaptionTrackIndex, meta.captionTracks);
+    const sourceTrackIndices = getUsableSourceTrackIndices(meta, sourceTrack);
 
     isActivatingInternally = true;
     try {
         ensureCaptionsEnabled(sourceTrack);
 
+        const translationLanguage = {
+            languageCode: language.code,
+            languageName: targetName,
+        };
+        if (sourceTrackIndices.length > 0) {
+            translationLanguage.translationSourceTrackIndices = sourceTrackIndices;
+        }
+
         const selectCmd = {
             selectSubtitlesTrackCommand: {
-                translationLanguage: {
-                    languageCode: language.code,
-                    languageName: targetName,
-                },
+                translationLanguage,
             },
         };
 
